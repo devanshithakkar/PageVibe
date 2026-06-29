@@ -1,172 +1,80 @@
-# 🗄️ Database Schema
+# Database Schema
 
-## Overview
+PageVibe uses Supabase Postgres with Prisma ORM. The Phase 2 schema supports
+books, authors, AI vibe profiles, song and screen matches, reviews, quotes,
+saved items, and moderation reports.
 
-PageVibe uses Supabase Postgres as the primary database, managed via Prisma ORM. The schema supports user profiles, cached AI content, reviews, quotes, and saved books.
+## Implemented Models
 
----
+- `User`
+- `Author`
+- `Book`
+- `BookAuthor`
+- `VibeProfile`
+- `Song`
+- `BookSongMatch`
+- `ScreenTitle`
+- `BookScreenMatch`
+- `Review`
+- `Quote`
+- `SavedBook`
+- `SavedSong`
+- `SavedScreen`
+- `Report`
 
-## Entity Relationship Diagram
+## Implemented Enums
 
-```mermaid
-erDiagram
-    PROFILE ||--o{ SAVED_BOOK : saves
-    PROFILE ||--o{ REVIEW : writes
-    PROFILE ||--o{ QUOTE : saves
-    BOOK_CACHE ||--o| VIBE_PROFILE : has
-    BOOK_CACHE ||--o{ SONG_REC : has
-    BOOK_CACHE ||--o{ SCREEN_MATCH : has
-    BOOK_CACHE ||--o{ REVIEW : about
-    BOOK_CACHE ||--o{ QUOTE : from
-    SAVED_BOOK }o--|| BOOK_CACHE : references
+- `BookSource`
+- `BookType`
+- `MatchSource`
+- `ScreenType`
+- `ScreenMatchType`
+- `ReviewTargetType`
+- `QuoteStatus`
+- `ReportTargetType`
+- `ReportStatus`
 
-    PROFILE {
-        uuid id PK
-        string display_name
-        string email
-        string avatar_url
-        timestamp created_at
-        timestamp updated_at
-    }
+## Key Constraints
 
-    BOOK_CACHE {
-        string google_books_id PK
-        string title
-        string[] authors
-        string cover_url
-        string description
-        string format
-        string published_date
-        int page_count
-        string publisher
-        timestamp fetched_at
-        timestamp updated_at
-    }
+- `Book` uses `@@unique([source, sourceId])` to avoid duplicate external books.
+- `Book.normalizedTitle` supports local search matching before calling external
+  providers.
+- `Book.categories` and `Book.publishedDate` preserve normalized Google Books
+  metadata.
+- `BookSongMatch` uses `@@unique([bookId, songId])` to prevent duplicate
+  book-song matches.
+- `BookScreenMatch` uses `@@unique([bookId, screenTitleId, matchType])` so
+  `ADAPTATION` and `SAME_VIBE` can be tracked separately.
+- `SavedBook`, `SavedSong`, and `SavedScreen` use composite unique constraints
+  to prevent duplicate saved items per user.
+- `QuoteStatus` supports `PENDING`, `APPROVED`, and `REJECTED`.
+- `Review` can target a book or a screen title through `ReviewTargetType` plus
+  optional `bookId` and `screenTitleId` relations.
 
-    VIBE_PROFILE {
-        uuid id PK
-        string google_books_id FK
-        string[] mood
-        string pacing
-        string atmosphere
-        string[] themes
-        string[] vibe_tags
-        string one_liner
-        int intensity
-        timestamp generated_at
-    }
+## Index Strategy
 
-    SONG_REC {
-        uuid id PK
-        string google_books_id FK
-        string title
-        string artist
-        string album
-        string spotify_track_id
-        string spotify_url
-        string album_art_url
-        int position
-        timestamp generated_at
-    }
+- Foreign keys are indexed where they support joins and feed/profile lookups.
+- Composite indexes support common access patterns such as user activity,
+  book quote moderation, and report targets.
+- Title/type indexes support future search and filtering phases.
 
-    SCREEN_MATCH {
-        uuid id PK
-        string google_books_id FK
-        string title
-        string media_type
-        int tmdb_id
-        string poster_url
-        string overview
-        float vote_average
-        string release_date
-        boolean is_adaptation
-        int position
-        timestamp generated_at
-    }
+## Prisma Client
 
-    REVIEW {
-        uuid id PK
-        uuid user_id FK
-        string google_books_id FK
-        int rating
-        string text
-        timestamp created_at
-        timestamp updated_at
-    }
+- The Prisma generator outputs to `lib/generated/prisma`.
+- Generated files are ignored by Git.
+- `lib/db.ts` exports a safe PrismaClient singleton for server-side use.
 
-    QUOTE {
-        uuid id PK
-        uuid user_id FK
-        string google_books_id FK
-        string text
-        int page_number
-        timestamp created_at
-    }
+## Links
 
-    SAVED_BOOK {
-        uuid id PK
-        uuid user_id FK
-        string google_books_id FK
-        timestamp saved_at
-    }
-```
+- Model details: [[Prisma Models]]
+- Entity relationships: [[Relationships]]
+- Supabase setup: [[Supabase Setup]]
 
----
+## Rules
 
-## Tables Summary
-
-| Table | Purpose | Rows (Est. Year 1) |
-|-------|---------|-------------------|
-| `profiles` | User profiles (synced from Supabase Auth) | 1K–10K |
-| `book_cache` | Cached book metadata from Google Books | 5K–50K |
-| `vibe_profiles` | AI-generated vibe data per book | 5K–50K |
-| `song_recs` | AI-generated song recommendations | 25K–250K |
-| `screen_matches` | AI-generated movie/series matches | 25K–250K |
-| `reviews` | User-written book reviews | 2K–20K |
-| `quotes` | User-saved favorite quotes | 3K–30K |
-| `saved_books` | User's saved book collection | 5K–50K |
-
----
-
-## Indexes
-
-| Table | Column(s) | Type |
-|-------|----------|------|
-| `book_cache` | `google_books_id` | Primary (unique) |
-| `vibe_profiles` | `google_books_id` | Unique |
-| `song_recs` | `google_books_id` | Index |
-| `screen_matches` | `google_books_id` | Index |
-| `reviews` | `google_books_id` | Index |
-| `reviews` | `user_id` | Index |
-| `reviews` | `(user_id, google_books_id)` | Unique |
-| `quotes` | `google_books_id` | Index |
-| `quotes` | `user_id` | Index |
-| `saved_books` | `(user_id, google_books_id)` | Unique |
-
----
-
-## Row-Level Security (RLS)
-
-| Table | SELECT | INSERT | UPDATE | DELETE |
-|-------|--------|--------|--------|--------|
-| `profiles` | Own only | Auto (trigger) | Own only | Own only |
-| `book_cache` | Public | Service role | Service role | Service role |
-| `vibe_profiles` | Public | Service role | Service role | Service role |
-| `song_recs` | Public | Service role | Service role | Service role |
-| `screen_matches` | Public | Service role | Service role | Service role |
-| `reviews` | Public | Authenticated | Own only | Own only |
-| `quotes` | Public | Authenticated | — | Own only |
-| `saved_books` | Own only | Authenticated | — | Own only |
-
----
-
-## Related Docs
-
-- [[Prisma Models]] — Prisma schema definitions
-- [[Relationships]] — Detailed relationship explanations
-- [[Supabase Setup]] — Supabase project configuration
-- [[Backend Architecture]] — How the database fits in the system
-
----
-
-*Last updated: 2026-06-26*
+- Do not add migrations until the Supabase migration task begins.
+- Do not implement auth, API routes, external API calls, or AI features in this
+  schema-only phase.
+- Keep external provider IDs explicit.
+- Track whether recommendation data is factual, generated, curated, or
+  user-created through source enums.

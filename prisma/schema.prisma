@@ -1,0 +1,346 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../lib/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum BookSource {
+  GOOGLE_BOOKS
+  OPEN_LIBRARY
+  MANUAL
+}
+
+enum BookType {
+  BOOK
+  NOVEL
+  MANGA
+  MANHWA
+  LIGHT_NOVEL
+  WEB_NOVEL
+}
+
+enum MatchSource {
+  AI
+  CURATED
+  USER
+  EXTERNAL
+}
+
+enum ScreenType {
+  MOVIE
+  SERIES
+  ANIME
+}
+
+enum ScreenMatchType {
+  ADAPTATION
+  SAME_VIBE
+}
+
+enum ReviewTargetType {
+  BOOK
+  SCREEN_TITLE
+}
+
+enum QuoteStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+enum ReportTargetType {
+  USER
+  BOOK
+  REVIEW
+  QUOTE
+  SONG
+  SCREEN_TITLE
+}
+
+enum ReportStatus {
+  PENDING
+  REVIEWED
+  DISMISSED
+  RESOLVED
+}
+
+model User {
+  id           String        @id @default(uuid()) @db.Uuid
+  email        String?       @unique
+  username     String?       @unique
+  displayName  String?
+  avatarUrl    String?
+  bio          String?
+  createdAt    DateTime      @default(now())
+  updatedAt    DateTime      @updatedAt
+  reviews      Review[]
+  quotes       Quote[]
+  savedBooks   SavedBook[]
+  savedSongs   SavedSong[]
+  savedScreens SavedScreen[]
+  reports      Report[]      @relation("ReportReporter")
+
+  @@index([createdAt])
+}
+
+model Author {
+  id          String       @id @default(uuid()) @db.Uuid
+  name        String
+  bio         String?
+  imageUrl    String?
+  externalId  String?
+  createdAt   DateTime     @default(now())
+  updatedAt   DateTime     @updatedAt
+  bookAuthors BookAuthor[]
+
+  @@index([name])
+}
+
+model Book {
+  id              String            @id @default(uuid()) @db.Uuid
+  source          BookSource
+  sourceId        String
+  type            BookType
+  title           String
+  normalizedTitle String
+  subtitle        String?
+  description     String?
+  coverUrl        String?
+  language        String?
+  publishedDate   String?
+  publishedAt     DateTime?
+  pageCount       Int?
+  categories      String[]
+  averageRating   Float?
+  createdAt       DateTime          @default(now())
+  updatedAt       DateTime          @updatedAt
+  authors         BookAuthor[]
+  vibeProfiles    VibeProfile[]
+  songMatches     BookSongMatch[]
+  screenMatches   BookScreenMatch[]
+  reviews         Review[]
+  quotes          Quote[]
+  savedBy         SavedBook[]
+
+  @@unique([source, sourceId])
+  @@index([type])
+  @@index([title])
+  @@index([normalizedTitle])
+  @@index([createdAt])
+}
+
+model BookAuthor {
+  bookId    String   @db.Uuid
+  authorId  String   @db.Uuid
+  role      String?
+  sortOrder Int      @default(0)
+  createdAt DateTime @default(now())
+  author    Author   @relation(fields: [authorId], references: [id], onDelete: Cascade)
+  book      Book     @relation(fields: [bookId], references: [id], onDelete: Cascade)
+
+  @@id([bookId, authorId])
+  @@index([authorId])
+}
+
+model VibeProfile {
+  id                 String      @id @default(uuid()) @db.Uuid
+  bookId             String      @db.Uuid
+  source             MatchSource @default(AI)
+  promptVersion      String?
+  model              String?
+  summary            String
+  overallVibe        String
+  spoilerFreeSummary String
+  moodTags           String[]
+  themeTags          String[]
+  themes             String[]
+  tone               String
+  pacing             String
+  emotionalIntensity Int
+  musicKeywords      String[]
+  screenKeywords     String[]
+  bestReadingMood    String
+  contentWarnings    String[]
+  confidence         Float?
+  createdAt          DateTime    @default(now())
+  updatedAt          DateTime    @updatedAt
+  book               Book        @relation(fields: [bookId], references: [id], onDelete: Cascade)
+
+  @@index([bookId, createdAt])
+  @@index([source])
+}
+
+model Song {
+  id          String          @id @default(uuid()) @db.Uuid
+  spotifyId   String?         @unique
+  title       String
+  artist      String
+  album       String?
+  artworkUrl  String?
+  spotifyUrl  String?
+  previewUrl  String?
+  durationMs  Int?
+  createdAt   DateTime        @default(now())
+  updatedAt   DateTime        @updatedAt
+  bookMatches BookSongMatch[]
+  savedBy     SavedSong[]
+
+  @@index([title, artist])
+}
+
+model BookSongMatch {
+  id              String      @id @default(uuid()) @db.Uuid
+  bookId          String      @db.Uuid
+  songId          String      @db.Uuid
+  source          MatchSource
+  reason          String
+  mood            String?
+  vibe            String?
+  whyItFits       String?
+  bestFor         String?
+  confidence      Float?
+  confidenceScore Float?
+  createdAt       DateTime    @default(now())
+  updatedAt       DateTime    @updatedAt
+  book            Book        @relation(fields: [bookId], references: [id], onDelete: Cascade)
+  song            Song        @relation(fields: [songId], references: [id], onDelete: Cascade)
+
+  @@unique([bookId, songId])
+  @@index([songId])
+  @@index([source])
+}
+
+model ScreenTitle {
+  id          String            @id @default(uuid()) @db.Uuid
+  tmdbId      String?
+  type        ScreenType
+  title       String
+  overview    String?
+  posterUrl   String?
+  releaseDate DateTime?
+  createdAt   DateTime          @default(now())
+  updatedAt   DateTime          @updatedAt
+  bookMatches BookScreenMatch[]
+  reviews     Review[]
+  savedBy     SavedScreen[]
+
+  @@unique([type, tmdbId])
+  @@index([title])
+  @@index([type])
+}
+
+model BookScreenMatch {
+  id            String          @id @default(uuid()) @db.Uuid
+  bookId        String          @db.Uuid
+  screenTitleId String          @db.Uuid
+  matchType     ScreenMatchType
+  source        MatchSource
+  reason        String?
+  confidence    Float?
+  createdAt     DateTime        @default(now())
+  updatedAt     DateTime        @updatedAt
+  book          Book            @relation(fields: [bookId], references: [id], onDelete: Cascade)
+  screenTitle   ScreenTitle     @relation(fields: [screenTitleId], references: [id], onDelete: Cascade)
+
+  @@unique([bookId, screenTitleId, matchType])
+  @@index([screenTitleId])
+  @@index([matchType])
+  @@index([source])
+}
+
+model Review {
+  id            String           @id @default(uuid()) @db.Uuid
+  userId        String           @db.Uuid
+  targetType    ReviewTargetType
+  bookId        String?          @db.Uuid
+  screenTitleId String?          @db.Uuid
+  rating        Int
+  body          String
+  spoiler       Boolean          @default(false)
+  createdAt     DateTime         @default(now())
+  updatedAt     DateTime         @updatedAt
+  book          Book?            @relation(fields: [bookId], references: [id], onDelete: Cascade)
+  screenTitle   ScreenTitle?     @relation(fields: [screenTitleId], references: [id], onDelete: Cascade)
+  user          User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt])
+  @@index([targetType])
+  @@index([bookId])
+  @@index([screenTitleId])
+}
+
+model Quote {
+  id        String      @id @default(uuid()) @db.Uuid
+  userId    String      @db.Uuid
+  bookId    String      @db.Uuid
+  text      String
+  whyLiked  String?
+  spoiler   Boolean     @default(false)
+  page      Int?
+  chapter   String?
+  status    QuoteStatus @default(PENDING)
+  createdAt DateTime    @default(now())
+  updatedAt DateTime    @updatedAt
+  book      Book        @relation(fields: [bookId], references: [id], onDelete: Cascade)
+  user      User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([bookId, status])
+  @@index([userId, createdAt])
+  @@index([status])
+}
+
+model SavedBook {
+  id        String   @id @default(uuid()) @db.Uuid
+  userId    String   @db.Uuid
+  bookId    String   @db.Uuid
+  createdAt DateTime @default(now())
+  book      Book     @relation(fields: [bookId], references: [id], onDelete: Cascade)
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, bookId])
+  @@index([bookId])
+}
+
+model SavedSong {
+  id        String   @id @default(uuid()) @db.Uuid
+  userId    String   @db.Uuid
+  songId    String   @db.Uuid
+  createdAt DateTime @default(now())
+  song      Song     @relation(fields: [songId], references: [id], onDelete: Cascade)
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, songId])
+  @@index([songId])
+}
+
+model SavedScreen {
+  id            String      @id @default(uuid()) @db.Uuid
+  userId        String      @db.Uuid
+  screenTitleId String      @db.Uuid
+  createdAt     DateTime    @default(now())
+  screenTitle   ScreenTitle @relation(fields: [screenTitleId], references: [id], onDelete: Cascade)
+  user          User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, screenTitleId])
+  @@index([screenTitleId])
+}
+
+model Report {
+  id         String           @id @default(uuid()) @db.Uuid
+  reporterId String?          @db.Uuid
+  targetType ReportTargetType
+  targetId   String           @db.Uuid
+  reason     String
+  status     ReportStatus     @default(PENDING)
+  createdAt  DateTime         @default(now())
+  updatedAt  DateTime         @updatedAt
+  reviewedAt DateTime?
+  reporter   User?            @relation("ReportReporter", fields: [reporterId], references: [id], onDelete: SetNull)
+
+  @@index([reporterId, createdAt])
+  @@index([targetType, targetId])
+  @@index([status])
+}

@@ -1,174 +1,67 @@
-# 🟢 Supabase Setup
+# Supabase Setup
 
-## Overview
+Supabase will provide Postgres first, then Auth in a later phase. This phase is
+documentation and migration readiness only: do not add real secrets, auth code,
+API routes, or external API calls.
 
-PageVibe uses Supabase for Postgres database hosting and authentication. This document covers project setup, configuration, and operational procedures.
+## Manual Setup Checklist
 
----
+1. Create a Supabase project from the Supabase dashboard.
+2. Open the project settings and copy the Postgres connection string.
+3. Create `.env.local` locally from `.env.example`.
+4. Paste the Postgres connection string into `DATABASE_URL`.
+5. Copy the project URL into `NEXT_PUBLIC_SUPABASE_URL`.
+6. Copy the public anon key into `NEXT_PUBLIC_SUPABASE_ANON_KEY`.
+7. Copy the service role key into `SUPABASE_SERVICE_ROLE_KEY`.
+8. Keep `.env.local` local only. It is ignored by Git and must not be committed.
 
-## Project Setup
+## Required Environment Variables
 
-### 1. Create Supabase Project
-
-1. Go to [supabase.com](https://supabase.com) → New Project
-2. Choose organization
-3. Set project name: `pagevibe`
-4. Set database password (save securely)
-5. Choose region closest to target users
-6. Wait for project provisioning
-
-### 2. Get Connection Details
-
-From the Supabase Dashboard → Settings → Database:
-
-```env
-# .env.local
-
-# Public (safe for client-side)
-NEXT_PUBLIC_SUPABASE_URL=https://<project-ref>.supabase.co
-NEXT_PUBLIC_SUPABASE_ANON_KEY=eyJ...
-
-# Private (server-side only)
-SUPABASE_SERVICE_ROLE_KEY=eyJ...
-
-# Prisma
-DATABASE_URL=postgresql://postgres.<project-ref>:<password>@aws-0-<region>.pooler.supabase.com:6543/postgres?pgbouncer=true
-DIRECT_URL=postgresql://postgres.<project-ref>:<password>@aws-0-<region>.pooler.supabase.com:5432/postgres
+```bash
+DATABASE_URL=""
+NEXT_PUBLIC_SUPABASE_URL=""
+NEXT_PUBLIC_SUPABASE_ANON_KEY=""
+SUPABASE_SERVICE_ROLE_KEY=""
+AI_PROVIDER="gemini"
+GEMINI_API_KEY=""
+GOOGLE_BOOKS_API_KEY=""
+TMDB_API_KEY=""
+NEXT_PUBLIC_APP_URL="http://localhost:3000"
 ```
 
-### 3. Enable Google OAuth
+## Migration Commands
 
-1. Dashboard → Authentication → Providers → Google
-2. Enable Google provider
-3. Add Google OAuth credentials:
-   - Client ID from Google Cloud Console
-   - Client Secret from Google Cloud Console
-4. Set redirect URL in Google Cloud Console:
-   `https://<project-ref>.supabase.co/auth/v1/callback`
+After manually creating the Supabase project and filling `.env.local`, run:
 
----
-
-## Database Configuration
-
-### Enable Row-Level Security
-
-RLS must be enabled on ALL tables:
-
-```sql
-ALTER TABLE profiles ENABLE ROW LEVEL SECURITY;
-ALTER TABLE book_cache ENABLE ROW LEVEL SECURITY;
-ALTER TABLE vibe_profiles ENABLE ROW LEVEL SECURITY;
-ALTER TABLE song_recs ENABLE ROW LEVEL SECURITY;
-ALTER TABLE screen_matches ENABLE ROW LEVEL SECURITY;
-ALTER TABLE reviews ENABLE ROW LEVEL SECURITY;
-ALTER TABLE quotes ENABLE ROW LEVEL SECURITY;
-ALTER TABLE saved_books ENABLE ROW LEVEL SECURITY;
+```bash
+npx prisma migrate dev --name init
+npx prisma generate
 ```
 
-### RLS Policies
+Then inspect the generated database tables with:
 
-```sql
--- Profiles: Users can read/update their own profile
-CREATE POLICY "Users can view own profile"
-  ON profiles FOR SELECT
-  USING (auth.uid() = id);
-
-CREATE POLICY "Users can update own profile"
-  ON profiles FOR UPDATE
-  USING (auth.uid() = id);
-
--- Book cache & AI content: Public read, service role write
-CREATE POLICY "Anyone can view books"
-  ON book_cache FOR SELECT
-  TO anon, authenticated
-  USING (true);
-
-CREATE POLICY "Anyone can view vibes"
-  ON vibe_profiles FOR SELECT
-  TO anon, authenticated
-  USING (true);
-
--- Reviews: Public read, authenticated write, own-only update/delete
-CREATE POLICY "Anyone can view reviews"
-  ON reviews FOR SELECT
-  USING (true);
-
-CREATE POLICY "Authenticated users can create reviews"
-  ON reviews FOR INSERT
-  TO authenticated
-  WITH CHECK (auth.uid() = user_id);
-
-CREATE POLICY "Users can update own reviews"
-  ON reviews FOR UPDATE
-  USING (auth.uid() = user_id);
-
-CREATE POLICY "Users can delete own reviews"
-  ON reviews FOR DELETE
-  USING (auth.uid() = user_id);
-
--- Saved books: Own only
-CREATE POLICY "Users can view own saves"
-  ON saved_books FOR SELECT
-  USING (auth.uid() = user_id);
-
-CREATE POLICY "Users can save books"
-  ON saved_books FOR INSERT
-  TO authenticated
-  WITH CHECK (auth.uid() = user_id);
-
-CREATE POLICY "Users can unsave books"
-  ON saved_books FOR DELETE
-  USING (auth.uid() = user_id);
+```bash
+npx prisma studio
 ```
 
-### User Profile Trigger
+## Safety Rules
 
-```sql
--- Auto-create profile when user signs up
-CREATE OR REPLACE FUNCTION public.handle_new_user()
-RETURNS trigger AS $$
-BEGIN
-  INSERT INTO public.profiles (id, display_name, email)
-  VALUES (
-    new.id,
-    COALESCE(new.raw_user_meta_data->>'full_name', split_part(new.email, '@', 1)),
-    new.email
-  );
-  RETURN new;
-END;
-$$ LANGUAGE plpgsql SECURITY DEFINER;
+- Do not commit `.env.local`.
+- Do not paste real keys into `.env.example`, docs, source code, or chat logs.
+- `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_ANON_KEY` are public
+  client-safe values.
+- `DATABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` are server-only values.
+- Enable row-level security policies when user-owned data and auth are added.
+- Test migrations against a safe development database before production.
 
-CREATE TRIGGER on_auth_user_created
-  AFTER INSERT ON auth.users
-  FOR EACH ROW EXECUTE FUNCTION public.handle_new_user();
-```
+## Current Status
 
----
+- Prisma schema exists in `prisma/schema.prisma`.
+- Prisma validation passes.
+- The initial Supabase project and migration still need to be created manually.
 
-## Operational Procedures
+## Related Notes
 
-### Backups
-- Supabase Pro plan includes daily backups
-- Free tier: Manual pg_dump or use Supabase CLI
-
-### Monitoring
-- Dashboard → Database → Query Performance
-- Monitor connection pool usage
-- Set up alerts for high query latency
-
-### Migrations
-- Use Prisma Migrate for schema changes
-- Test migrations against a Supabase branch database (if on Pro)
-
----
-
-## Related Docs
-
-- [[Database Schema]] — Schema overview and ERD
-- [[Prisma Models]] — ORM schema definitions
-- [[Auth Flow]] — Authentication configuration
-- [[Security Checklist]] — Security review items
-
----
-
-*Last updated: 2026-06-26*
+- [[Auth Flow]]
+- [[Database Schema]]
+- [[Security Checklist]]

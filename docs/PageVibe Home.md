@@ -1,86 +1,76 @@
-# 📚 PageVibe — Project Dashboard
+# PageVibe Home
 
-> **PageVibe** is a web app where readers discover books, novels, manga, manhwa, light novels, and web novels — and explore AI-generated vibe profiles, song pairings, screen adaptations, and same-vibe media.
+Central dashboard for the PageVibe Obsidian vault.
 
----
+## Start Here
 
-## 🚀 Quick Links
+- [[Product Vision]] defines the product direction.
+- [[MVP Scope]] defines the first releasable version.
+- [[User Flow]] maps the core reader journey.
+- [[Feature Roadmap]] sequences future phases.
+- [[Phase Prompts]] contains the full Codex build sequence.
+- [[Agent Rules]] records how agents should behave in this repository.
 
-| Area | Entry Point |
-|------|------------|
-| 🎯 Product | [[Product Vision]] |
-| 🖥️ Frontend | [[Home Page]] · [[Search Page]] · [[Book Page]] · [[Profile Page]] |
-| ⚙️ Backend | [[Backend Architecture]] · [[API Routes]] · [[Auth Flow]] |
-| 🗄️ Database | [[Database Schema]] · [[Prisma Models]] · [[Supabase Setup]] |
-| 🤖 AI | [[AI Pipeline]] · [[Vibe Prompt]] · [[Song Prompt]] · [[Screen Match Prompt]] |
-| 🛠️ Antigravity | [[Master Build Prompt]] · [[Phase Prompts]] · [[Agent Rules]] |
-| 📓 Dev Logs | [[Daily Log]] · [[Bugs]] · [[Decisions]] · [[Pending Tasks]] |
-| 🚢 Launch | [[Deployment Checklist]] · [[Testing Checklist]] · [[Security Checklist]] · [[Launch Plan]] |
+## Build Areas
 
----
+### Product
 
-## 🏗️ Tech Stack
+- [[Product Vision]]
+- [[MVP Scope]]
+- [[User Flow]]
+- [[Feature Roadmap]]
 
-| Layer | Technology |
-|-------|-----------|
-| Framework | Next.js (App Router) |
-| Language | TypeScript |
-| Styling | Tailwind CSS + shadcn/ui |
-| Database | Supabase Postgres |
-| ORM | Prisma |
-| Auth | Supabase Auth |
-| AI | OpenAI API |
-| Books Data | Google Books API |
-| Music | Spotify API |
-| Movies/TV | TMDB API |
-| Hosting | Vercel |
+### Frontend
 
----
+- [[Home Page]]
+- [[Search Page]]
+- [[Book Page]]
+- [[Profile Page]]
+- [[Design System]]
+- [[Components]]
 
-## 📋 Current Phase
+### Backend
 
-- **Phase**: Project Initialization & Documentation
-- **Status**: 🟢 Active
-- **Next milestone**: [[MVP Scope]] definition → Database schema → Core API routes
+- [[Backend Architecture]]
+- [[API Routes]]
+- [[Auth Flow]]
+- [[External APIs]]
 
----
+### Database
 
-## 🗂️ Vault Structure
+- [[Database Schema]]
+- [[Prisma Models]]
+- [[Relationships]]
+- [[Supabase Setup]]
 
-```
-/docs
-  /00 Inbox          — Unsorted notes and ideas
-  /01 Product        — Vision, scope, flows, roadmap
-  /02 Frontend       — Pages, components, design system
-  /03 Backend        — Architecture, routes, auth, APIs
-  /04 Database       — Schema, models, relationships
-  /05 AI             — Prompts, pipeline, safety rules
-  /06 Antigravity    — Build prompts, agent rules
-  /07 Dev Logs       — Daily logs, bugs, decisions
-  /08 Launch         — Checklists and launch plan
-```
+### AI
 
----
+- [[AI Pipeline]]
+- [[Vibe Prompt]]
+- [[Song Prompt]]
+- [[Screen Match Prompt]]
+- [[AI Safety Rules]]
 
-## 🔗 Key Relationships
+### Codex
 
-```mermaid
-graph TB
-  A[Product Vision] --> B[MVP Scope]
-  A --> C[User Flow]
-  B --> D[Feature Roadmap]
-  C --> E[Frontend Pages]
-  E --> F[Backend Architecture]
-  F --> G[API Routes]
-  F --> H[Database Schema]
-  H --> I[Prisma Models]
-  G --> J[External APIs]
-  G --> K[AI Pipeline]
-  K --> L[Vibe Prompt]
-  K --> M[Song Prompt]
-  K --> N[Screen Match Prompt]
-```
+- [[Master Build Prompt]]
+- [[Phase Prompts]]
+- [[Agent Rules]]
+- [[Bug Fix Prompts]]
 
----
+### Operations
 
-*Last updated: 2026-06-26*
+- [[Daily Log]]
+- [[Bugs]]
+- [[Decisions]]
+- [[Pending Tasks]]
+- [[Deployment Checklist]]
+- [[Testing Checklist]]
+- [[Security Checklist]]
+- [[Launch Plan]]
+
+## Current Phase
+
+Phase 13 deployment preparation is complete. The remaining work is the manual
+release process in [[Deployment Checklist]], including Supabase environments,
+the initial Prisma migration, RLS review, and Vercel configuration.

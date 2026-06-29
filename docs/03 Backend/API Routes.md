@@ -1,182 +1,215 @@
-# 🛤️ API Routes
+# API Routes
 
-## Overview
+API routes are introduced one phase at a time. Phase 10 adds saved items and
+profile activity.
 
-All API routes are implemented as Next.js Route Handlers under `app/api/`. They follow REST conventions with consistent error handling and response formats.
+## Implemented Routes
 
----
+### `GET /api/books/search?q=`
 
-## Endpoints
+Searches for books by title or related query text.
 
-### Books
+- Validates `q` with Zod.
+- Handles empty queries with a `400` response.
+- Checks local database records first using `normalizedTitle`.
+- Calls Google Books only when local results are not enough.
+- Returns normalized book results.
+- Handles Google Books/API failures with a clean error response.
 
-| Method | Path | Auth | Description |
-|--------|------|------|-------------|
-| `GET` | `/api/books/search?q={query}&page={n}` | No | Search books via Google Books API |
-| `GET` | `/api/books/{googleBooksId}` | No | Get book details from Google Books |
-| `GET` | `/api/books/{googleBooksId}/vibe` | No | Get or generate AI vibe profile |
-| `GET` | `/api/books/{googleBooksId}/songs` | No | Get or generate song recommendations |
-| `GET` | `/api/books/{googleBooksId}/screens` | No | Get or generate screen matches |
+### `POST /api/books`
 
-#### `GET /api/books/search`
+Creates or reuses a normalized book record.
 
-**Query Params**: `q` (required), `page` (default: 1), `maxResults` (default: 20)
+- Validates the normalized book payload with Zod.
+- Prevents duplicate books through the Prisma `source/sourceId` unique
+  constraint.
+- Creates author rows and `BookAuthor` joins when needed.
+- Returns the database book ID for redirecting to `/book/[id]`.
 
-**Response**:
-```json
-{
-  "books": [
-    {
-      "googleBooksId": "abc123",
-      "title": "Dune",
-      "authors": ["Frank Herbert"],
-      "coverUrl": "https://...",
-      "publishedDate": "1965",
-      "format": "novel",
-      "description": "..."
-    }
-  ],
-  "totalItems": 142,
-  "page": 1
-}
-```
+### `GET /api/books/[id]`
 
-#### `GET /api/books/{id}/vibe`
+Fetches a stored database book by UUID.
 
-**Response**:
-```json
-{
-  "vibe": {
-    "mood": ["Melancholic", "Hopeful"],
-    "pacing": "Slow burn with explosive climax",
-    "atmosphere": "Desert wasteland, political intrigue",
-    "themes": ["Power", "Ecology", "Religion", "Destiny"],
-    "vibeTags": ["🏜️", "⚔️", "🪱", "👑"],
-    "oneLiner": "A sprawling desert epic where ecology is power and prophecy is a weapon",
-    "intensity": 8
-  },
-  "cached": true
-}
-```
+- Validates the `id` route param with Zod.
+- Returns stored book metadata and authors.
+- Returns `404` when the book does not exist.
 
----
+### `GET /api/books/[id]/vibe`
 
-### Reviews
+Returns the latest cached vibe profile for a stored database book.
 
-| Method | Path | Auth | Description |
-|--------|------|------|-------------|
-| `GET` | `/api/reviews?bookId={id}` | No | List reviews for a book |
-| `POST` | `/api/reviews` | Yes | Create a review |
-| `PUT` | `/api/reviews/{id}` | Yes | Update own review |
-| `DELETE` | `/api/reviews/{id}` | Yes | Delete own review |
+- Validates the book ID with Zod.
+- Returns `vibe: null` when no cached profile exists.
+- Does not call Gemini.
 
-#### `POST /api/reviews`
+### `POST /api/books/[id]/vibe`
 
-**Body**:
-```json
-{
-  "googleBooksId": "abc123",
-  "rating": 4,
-  "text": "An absolute masterpiece of world-building..."
-}
-```
+Generates or reuses a structured AI vibe profile.
 
----
+- Validates the book ID with Zod.
+- Returns cached `VibeProfile` records without regeneration.
+- Calls Gemini only when no cached profile exists.
+- Uses structured JSON output and Zod validation.
+- Saves the profile to the database before returning it.
+- Fails gracefully when `GEMINI_API_KEY` is missing or book metadata is too weak.
 
-### Quotes
+### `GET /api/books/[id]/songs`
 
-| Method | Path | Auth | Description |
-|--------|------|------|-------------|
-| `GET` | `/api/quotes?bookId={id}` | No | List quotes for a book |
-| `POST` | `/api/quotes` | Yes | Save a quote |
-| `DELETE` | `/api/quotes/{id}` | Yes | Delete own quote |
+Returns cached song matches for a stored database book.
 
-#### `POST /api/quotes`
+- Validates the book ID with Zod.
+- Returns persisted `BookSongMatch` records with linked `Song` metadata.
+- Does not call iTunes or Gemini.
 
-**Body**:
-```json
-{
-  "googleBooksId": "abc123",
-  "text": "Fear is the mind-killer.",
-  "pageNumber": 8
-}
-```
+### `POST /api/books/[id]/songs/generate`
 
----
+Generates or reuses iTunes-backed song recommendations.
 
-### Saved Books
+- Validates the book ID with Zod.
+- Returns cached matches without regeneration.
+- Requires a cached `VibeProfile`.
+- Searches iTunes before any AI ranking.
+- Deduplicates candidates by `providerTrackId`.
+- Asks Gemini to rank only real iTunes candidates.
+- Rejects any ranked song whose `providerTrackId` was not in the candidate list.
+- Saves `Song` and `BookSongMatch` rows before returning them.
 
-| Method | Path | Auth | Description |
-|--------|------|------|-------------|
-| `GET` | `/api/saved` | Yes | List user's saved books |
-| `POST` | `/api/saved` | Yes | Save a book |
-| `DELETE` | `/api/saved/{googleBooksId}` | Yes | Unsave a book |
+### `GET /api/books/[id]/screen`
 
-#### `POST /api/saved`
+Returns cached screen matches for a stored database book.
 
-**Body**:
-```json
-{
-  "googleBooksId": "abc123",
-  "title": "Dune",
-  "authors": ["Frank Herbert"],
-  "coverUrl": "https://..."
-}
-```
+- Validates the book ID with Zod.
+- Returns separate `adaptations` and `sameVibe` arrays.
+- Does not call TMDB or Gemini.
 
----
+### `POST /api/books/[id]/screen/generate`
 
-### Auth
+Generates or reuses TMDB-backed movie and series matches.
 
-| Method | Path | Auth | Description |
-|--------|------|------|-------------|
-| `GET` | `/api/auth/callback` | No | OAuth callback handler |
+- Validates the book ID with Zod.
+- Returns cached matches without regeneration.
+- Requires a cached `VibeProfile`.
+- Searches TMDB before any AI classification.
+- Deduplicates candidates by TMDB type and ID.
+- Asks Gemini to classify only supplied TMDB candidates.
+- Requires strong confidence before saving an `ADAPTATION` match.
+- Saves `ScreenTitle` and `BookScreenMatch` rows before returning them.
 
----
+### `GET /api/books/[id]/reviews`
 
-## Response Format
+Returns public reviews for a stored database book.
 
-### Success
-```json
-{
-  "data": { ... },
-  "cached": false
-}
-```
+- Validates the book ID with Zod.
+- Returns book-targeted reviews with display names.
+- Includes spoiler flags so the UI can blur spoiler content.
 
-### Error
-```json
-{
-  "error": {
-    "code": "NOT_FOUND",
-    "message": "Book not found"
-  }
-}
-```
+### `POST /api/reviews`
 
----
+Creates a review for a book or screen title.
 
-## Rate Limiting
+- Requires a logged-in Supabase user.
+- Validates request JSON with Zod.
+- Requires `rating` from 1 to 5.
+- Requires `body` from 10 to 3000 characters.
+- Requires a boolean `spoiler` flag.
+- Supports `BOOK` and `SCREEN_TITLE` targets.
 
-| Endpoint | Limit | Window |
-|----------|-------|--------|
-| `/api/books/search` | 30 req | per minute |
-| `/api/books/{id}/vibe` | 10 req | per minute |
-| `/api/books/{id}/songs` | 10 req | per minute |
-| `/api/books/{id}/screens` | 10 req | per minute |
-| `/api/reviews` (POST) | 5 req | per minute |
-| `/api/quotes` (POST) | 10 req | per minute |
+### `GET /api/books/[id]/quotes`
 
----
+Returns approved favorite quotes for a stored database book.
 
-## Related Docs
+- Validates the book ID with Zod.
+- Returns only `APPROVED` quotes.
+- Includes spoiler flags so the UI can blur spoiler content.
 
-- [[Backend Architecture]] — System overview
-- [[Auth Flow]] — Authentication details
-- [[External APIs]] — API-specific documentation
-- [[AI Pipeline]] — How vibe/song/screen data is generated
-- [[Database Schema]] — Data models for stored content
+### `POST /api/quotes`
 
----
+Submits a favorite quote for moderation.
 
-*Last updated: 2026-06-26*
+- Requires a logged-in Supabase user.
+- Validates request JSON with Zod.
+- Rejects quotes over 300 characters.
+- Accepts optional `whyLiked`.
+- Requires a boolean `spoiler` flag.
+- Creates quotes with `PENDING` status.
+
+### `POST /api/save/book`
+
+Saves a book for the logged-in user.
+
+- Requires a logged-in Supabase user.
+- Validates `bookId` with Zod.
+- Uses an idempotent upsert.
+- Prevents duplicates through the `SavedBook` composite unique constraint.
+
+### `DELETE /api/save/book`
+
+Removes a saved book for the logged-in user.
+
+- Requires a logged-in Supabase user.
+- Validates `bookId` with Zod.
+- Uses idempotent `deleteMany`.
+
+### `POST /api/save/song`
+
+Saves a song for the logged-in user.
+
+- Requires a logged-in Supabase user.
+- Validates `songId` with Zod.
+- Uses an idempotent upsert.
+- Prevents duplicates through the `SavedSong` composite unique constraint.
+
+### `DELETE /api/save/song`
+
+Removes a saved song for the logged-in user.
+
+- Requires a logged-in Supabase user.
+- Validates `songId` with Zod.
+- Uses idempotent `deleteMany`.
+
+### `POST /api/save/screen`
+
+Saves a screen title for the logged-in user.
+
+- Requires a logged-in Supabase user.
+- Validates `screenTitleId` with Zod.
+- Uses an idempotent upsert.
+- Prevents duplicates through the `SavedScreen` composite unique constraint.
+
+### `DELETE /api/save/screen`
+
+Removes a saved screen title for the logged-in user.
+
+- Requires a logged-in Supabase user.
+- Validates `screenTitleId` with Zod.
+- Uses idempotent `deleteMany`.
+
+### `GET /api/profile/[username]`
+
+Returns profile activity for a user.
+
+- Validates `username` with Zod.
+- Returns saved books, saved songs, saved screen titles, reviews, and quotes.
+- Supports username, user ID, and email-prefix profile slugs.
+
+## Planned Later Routes
+
+- Testing endpoints or fixtures are deferred to Phase 11.
+
+## Rules
+
+- Validate request bodies and query params with Zod.
+- Keep route handlers thin.
+- Keep external API logic inside `lib/googleBooks.ts`.
+- Keep iTunes API logic inside `lib/music/itunes.ts`.
+- Keep TMDB API logic inside `lib/tmdb.ts`.
+- Do not call Prisma directly from UI components.
+- Do not expose server-only API keys.
+- Do not add testing expansion during the saved-items phase.
+- Render user content as escaped text, never raw HTML.
+
+## Related Notes
+
+- [[Backend Architecture]]
+- [[Database Schema]]
+- [[External APIs]]

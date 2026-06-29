@@ -1,78 +1,34 @@
-# 📋 Pending Tasks
+# Pending Tasks
 
-## Overview
+Track work that is known but not ready for immediate implementation.
 
-Current task list organized by priority. Updated as tasks are completed or new ones are added.
+## Backlog Rules
 
----
+- Link each task to the relevant phase note.
+- Keep tasks small and actionable.
+- Move bugs to [[Bugs]].
+- Move architectural decisions to [[Decisions]].
 
-## 🔴 High Priority
+## Next Task
 
-- [ ] Install and configure shadcn/ui
-- [ ] Install and configure Prisma with Supabase
-- [ ] Create Prisma schema (all models from [[Prisma Models]])
-- [ ] Set up Supabase Auth (client, server, middleware)
-- [ ] Configure Tailwind design tokens from [[Design System]]
-- [ ] Create `.env.local` template with all required environment variables
+- Phase 13 deployment preparation is complete. No further implementation phase
+  is queued.
+- Before launch, manually create separate Supabase Preview and Production
+  environments, create and commit the initial Prisma migration, review RLS,
+  configure Vercel environment variables, and follow [[Deployment Checklist]].
+- Production is deployed at `https://pagevibe.vercel.app`. The Supabase Session
+  pooler, initial Prisma migration, public pages, Auth health, and book search
+  are verified. Commit the generated migration before relying on Git-based
+  deployments.
+- Google OAuth is enabled and the production authorization endpoint redirects
+  successfully to Google. Complete one interactive login to verify callback
+  cookies and profile creation.
+- Replace the process-local AI rate limiter with shared storage before scaling
+  across multiple production instances.
+- Add `GEMINI_API_KEY` and `AI_PROVIDER="gemini"` to each deployment environment,
+  then retry Dune vibe generation with Gemini 3.5 Flash.
 
----
+## Related Notes
 
-## 🟡 Medium Priority
-
-- [ ] Build Navbar component
-- [ ] Build Footer component
-- [ ] Build Home Page with hero section
-- [ ] Create Google Books API service
-- [ ] Create search API route
-- [ ] Build Search Page with BookCard grid
-- [ ] Build Book Page layout
-
----
-
-## 🟢 Low Priority
-
-- [ ] Implement AI vibe generation
-- [ ] Implement song recommendations
-- [ ] Implement screen matching
-- [ ] Build review system (CRUD)
-- [ ] Build quote system (CRUD)
-- [ ] Build save/unsave functionality
-- [ ] Build Profile Page with tabs
-- [ ] SEO metadata
-- [ ] Error boundaries
-
----
-
-## ✅ Completed
-
-- [x] Create Next.js project skeleton
-- [x] Create Obsidian documentation vault
-- [x] Document product vision and MVP scope
-- [x] Document all frontend pages
-- [x] Document backend architecture and API routes
-- [x] Document database schema and Prisma models
-- [x] Document AI pipeline and prompts
-- [x] Create Antigravity build prompts
-- [x] Create launch checklists
-
----
-
-## Notes
-
-- Tasks roughly follow the order in [[Phase Prompts]]
-- Update this list as you start and complete tasks
-- Move completed items to the ✅ section with `[x]`
-- Add new tasks as they emerge
-
----
-
-## Related Docs
-
-- [[Phase Prompts]] — Build sequence
-- [[Daily Log]] — Daily progress
-- [[Feature Roadmap]] — Longer-term features
-- [[Bugs]] — Bug tracking
-
----
-
-*Last updated: 2026-06-26*
+- [[Feature Roadmap]]
+- [[Phase Prompts]]

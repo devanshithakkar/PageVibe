@@ -1,29 +1,12 @@
-# 📥 Inbox
+# Inbox
 
-Drop unorganized notes, ideas, links, and raw thoughts here. Periodically sort them into the appropriate folder.
+Use this note for raw ideas, unsorted references, and questions that need to be
+triaged into product, frontend, backend, database, AI, Codex, dev log, or launch
+notes.
 
----
+## Triage Rules
 
-## Quick Capture
-
-*Add items below as they come up:*
-
-- 
-
----
-
-## Sorting Guide
-
-| Content | Move to |
-|---------|---------|
-| Feature ideas | [[Feature Roadmap]] or [[MVP Scope]] |
-| Bug reports | [[Bugs]] |
-| Architecture notes | [[Backend Architecture]] or [[Database Schema]] |
-| UI inspiration | [[Design System]] |
-| AI prompt tweaks | [[Vibe Prompt]] / [[Song Prompt]] / [[Screen Match Prompt]] |
-| Decision discussions | [[Decisions]] |
-| Daily notes | [[Daily Log]] |
-
----
-
-*Last updated: 2026-06-26*
+- Move product decisions to [[Product Vision]] or [[MVP Scope]].
+- Move implementation sequencing to [[Phase Prompts]].
+- Move unresolved technical risks to [[Pending Tasks]].
+- Move decisions that affect architecture to [[Decisions]].

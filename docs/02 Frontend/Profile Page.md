@@ -1,119 +1,33 @@
-# 👤 Profile Page
+# Profile Page
 
-## Overview
+The profile page collects the user's saved reading and recommendation context.
 
-The Profile Page is the user's personal dashboard. It displays saved books, reviews, favorite quotes, and account settings.
+## MVP Content
 
----
+- Saved books
+- Saved songs
+- Saved screen titles
+- User reviews
+- Favorite quotes
+- Basic account state from [[Auth Flow]]
 
-## Layout
+## Phase 10 Behavior
 
-```
-┌─────────────────────────────────────────┐
-│  Navbar                                 │
-├─────────────────────────────────────────┤
-│                                         │
-│  ┌────────┐  Username                   │
-│  │ Avatar │  email@example.com          │
-│  └────────┘  Member since Jan 2026      │
-│              [Edit Profile]             │
-│                                         │
-├─────────────────────────────────────────┤
-│  Tabs: [Saved Books] [Reviews] [Quotes] │
-├─────────────────────────────────────────┤
-│                                         │
-│  Tab Content Area                       │
-│                                         │
-│  Saved Books:                           │
-│  ┌──────┐ ┌──────┐ ┌──────┐ ┌──────┐  │
-│  │ Book │ │ Book │ │ Book │ │ Book │  │
-│  └──────┘ └──────┘ └──────┘ └──────┘  │
-│                                         │
-│  Reviews:                               │
-│  ┌─────────────────────────────────┐    │
-│  │ Book Title  ⭐⭐⭐⭐             │    │
-│  │ Review text...                  │    │
-│  │ [Edit] [Delete]                 │    │
-│  └─────────────────────────────────┘    │
-│                                         │
-│  Quotes:                                │
-│  ┌─────────────────────────────────┐    │
-│  │ "Quote text..." — Book Title    │    │
-│  │ Page 42  [Delete]               │    │
-│  └─────────────────────────────────┘    │
-│                                         │
-├─────────────────────────────────────────┤
-│  Footer                                │
-└─────────────────────────────────────────┘
-```
+- The page is protected by Supabase Auth.
+- The route redirects signed-in users to their own profile slug.
+- Saved books, songs, and screen titles load from the database.
+- Reviews and quotes load as user activity.
+- Each section has an empty state.
+- Saved items can be removed idempotently from profile cards.
 
----
+## Later Content
 
-## Tabs
+- Favorite vibes
+- Reading history
+- Public profile privacy controls
 
-### Saved Books
-- Grid of BookCards the user has saved
-- Click to navigate to Book Page
-- Unsave button on hover
-- Sort: Most recent first
+## Related Notes
 
-### My Reviews
-- List of user's reviews
-- Each shows: book title, rating, review text, date
-- Edit and Delete actions
-- Click book title → Book Page
-
-### My Quotes
-- List of saved quotes
-- Each shows: quote text, book title, page number
-- Delete action
-- Click book title → Book Page
-
----
-
-## Account Settings (Sub-page or Modal)
-
-- Display name
-- Avatar upload (post-MVP, use initials for MVP)
-- Email (read-only)
-- Change password
-- Sign out
-- Delete account (with confirmation)
-
----
-
-## Auth Requirement
-
-- **Entire page is protected** — redirect to login if unauthenticated
-- Middleware checks session cookie on route `/profile`
-
----
-
-## Route
-
-```
-app/profile/page.tsx → Profile Page (/profile)
-```
-
----
-
-## Component Dependencies
-
-- `ProfileHeader` — [[Components]]
-- `TabGroup` — [[Components]]
-- `BookCard` — [[Components]]
-- `ReviewCard` — [[Components]]
-- `QuoteCard` — [[Components]]
-
----
-
-## Related Docs
-
-- [[Auth Flow]] — How authentication works
-- [[Book Page]] — Where saves/reviews originate
-- [[Database Schema]] — User, SavedBook, Review, Quote models
-- [[API Routes]] — Profile data endpoints
-
----
-
-*Last updated: 2026-06-26*
+- [[Database Schema]]
+- [[Components]]
+- [[Security Checklist]]

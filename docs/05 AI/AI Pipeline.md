@@ -1,139 +1,103 @@
-# 🤖 AI Pipeline
+# AI Pipeline
 
-## Overview
+The AI pipeline turns reliable book metadata and external metadata into labeled,
+spoiler-free interpretation. Phase 8 adds TMDB-backed movie and series matches.
 
-The AI Pipeline handles all AI-generated content in PageVibe. It uses OpenAI's GPT-4o model with structured JSON output to generate vibe profiles, song recommendations, and screen matches for books.
+## Implemented in Phase 6
 
----
+1. Fetch stored book metadata from the database.
+2. Check for an existing `VibeProfile`.
+3. Return the cached profile when one exists.
+4. If missing, call Gemini 3.5 Flash with a compact metadata-only context.
+5. Request structured JSON output through the shared `lib/ai` provider layer.
+6. Parse the JSON and validate it with Zod before persistence.
+7. Store the result in `VibeProfile`.
+8. Return the saved profile to the frontend.
 
-## Pipeline Architecture
+Provider failures are mapped at the backend boundary. Exhausted API quota,
+temporary rate limits, rejected credentials, and provider outages return typed,
+actionable responses without exposing provider payloads or book metadata.
 
-```mermaid
-flowchart TD
-  A[Client Request] --> B[API Route Handler]
-  B --> C{Check DB Cache}
-  C -->|Hit| D[Return Cached Data]
-  C -->|Miss| E[Build Prompt]
-  E --> F[Call OpenAI API]
-  F --> G[Parse JSON Response]
-  G --> H{Valid?}
-  H -->|Yes| I[Enrich with External APIs]
-  H -->|No| J[Retry with Fallback Prompt]
-  J --> G
-  I --> K[Store in Database]
-  K --> L[Return to Client]
-```
+## Vibe Output Fields
 
----
+- `overallVibe`
+- `spoilerFreeSummary`
+- `moodTags`
+- `themes`
+- `tone`
+- `pacing`
+- `emotionalIntensity`
+- `musicKeywords`
+- `screenKeywords`
+- `bestReadingMood`
 
-## Three AI Tasks
+## Safety Rules
 
-### 1. Vibe Profile Generation
+- Never present AI output as confirmed fact.
+- Use only supplied book metadata.
+- Do not invent plot details beyond metadata.
+- Do not quote copyrighted text.
+- Avoid spoilers.
+- Fail gracefully when the book description is too weak to ground a safe vibe
+  profile.
+- Cache generated output in the database.
+- Repeated calls must return cached data unless a future admin-only force
+  regeneration flow is added.
 
-- **Input**: Book title, author, description, categories
-- **Output**: Structured vibe profile (mood, pacing, atmosphere, themes, tags, one-liner)
-- **Prompt**: [[Vibe Prompt]]
-- **Cache**: Permanent (until manually regenerated)
+## Current Boundaries
 
-### 2. Song Recommendations
+- Song recommendations are implemented only after iTunes returns real song
+  candidates.
+- TMDB screen matching is implemented with adaptations separated from same-vibe
+  matches.
+- Reviews and quotes are not implemented.
+- Saved item personalization is not implemented.
 
-- **Input**: Book title, author, vibe profile (mood, themes, atmosphere)
-- **Output**: 3–5 song recommendations with title and artist
-- **Post-processing**: Search Spotify API for each song → get track ID, embed URL, album art
-- **Prompt**: [[Song Prompt]]
-- **Cache**: Permanent
+## Implemented in Phase 7
 
-### 3. Screen Matching
+1. Fetch the stored book and cached `VibeProfile`.
+2. Return cached `BookSongMatch` records when they exist.
+3. Generate iTunes search queries from `musicKeywords`, mood tags, and tone.
+4. Search iTunes from the backend without an API key.
+5. Deduplicate candidate tracks by `providerTrackId`.
+6. Ask Gemini 3.5 Flash to rank only the real iTunes candidates.
+7. Reject any ranked item whose `providerTrackId` was not supplied as a candidate.
+8. Save `Song` and `BookSongMatch` rows.
+9. Return song cards with iTunes and YouTube links.
 
-- **Input**: Book title, author, vibe profile, genre
-- **Output**: 3–5 movie/series recommendations + confirmed adaptations flag
-- **Post-processing**: Search TMDB API for each title → get poster, rating, overview
-- **Prompt**: [[Screen Match Prompt]]
-- **Cache**: Permanent
+## Implemented in Phase 8
 
----
+1. Fetch the stored book and cached `VibeProfile`.
+2. Return cached `BookScreenMatch` records when they exist.
+3. Search TMDB by book title for possible adaptations.
+4. Search TMDB by `screenKeywords`, mood tags, and themes for same-vibe
+   candidates.
+5. Deduplicate TMDB candidates by type and ID.
+6. Ask Gemini 3.5 Flash to classify and rank only supplied TMDB candidates.
+7. Keep adaptations and same-vibe results separate.
+8. Require strong confidence before labeling an adaptation.
+9. Save `ScreenTitle` and `BookScreenMatch` rows.
+10. Return separate adaptation and same-vibe arrays.
 
-## Technical Implementation
+## Provider Architecture
 
-### OpenAI Client Setup
+- `lib/ai/index.ts` is the only provider abstraction imported by AI engines.
+- `lib/ai/gemini.ts` is server-only and reads `GEMINI_API_KEY` only on the
+  server.
+- `AI_PROVIDER` currently accepts `gemini`; `GEMINI_MODEL` selects the model
+  and defaults to the stable `gemini-3.5-flash` model.
+- A temporary `503` from the primary model retries once with
+  `GEMINI_FALLBACK_MODEL`, which defaults to `gemini-2.5-flash`.
+- Gemini receives a JSON Schema generated from each Zod output schema.
+- Every response is parsed as JSON and validated with Zod again before a
+  repository can save it.
+- Provider errors are converted to safe application errors without exposing
+  prompts, API keys, or raw provider payloads.
 
-```typescript
-import OpenAI from 'openai';
+## Related Notes
 
-const openai = new OpenAI({
-  apiKey: process.env.OPENAI_API_KEY,
-});
-```
-
-### Generation Pattern
-
-```typescript
-async function generateVibeProfile(book: BookInfo): Promise<VibeProfile> {
-  const prompt = buildVibePrompt(book);
-
-  const completion = await openai.chat.completions.create({
-    model: 'gpt-4o',
-    messages: [
-      { role: 'system', content: VIBE_SYSTEM_PROMPT },
-      { role: 'user', content: prompt },
-    ],
-    response_format: { type: 'json_object' },
-    temperature: 0.7,
-    max_tokens: 500,
-  });
-
-  const content = completion.choices[0].message.content;
-  return JSON.parse(content) as VibeProfile;
-}
-```
-
-### Error Handling
-
-| Error | Strategy |
-|-------|----------|
-| Rate limit (429) | Exponential backoff, max 3 retries |
-| Invalid JSON | Retry with stricter prompt |
-| Timeout | 30-second timeout, return error |
-| API down | Return 503, show fallback UI |
-| Hallucinated data | Validate against schema before storing |
-
-### Cost Control
-
-- Cache all AI responses permanently
-- Rate-limit generation endpoints (10 req/min per user)
-- Use `max_tokens` to cap response length
-- Monitor usage via OpenAI dashboard
-- Set monthly budget alerts
-
----
-
-## Data Flow
-
-```
-Book Metadata → [Vibe Prompt] → OpenAI → Vibe Profile → DB Cache
-                                                      ↓
-Vibe Profile  → [Song Prompt] → OpenAI → Song Titles → Spotify Search → DB Cache
-                                                      ↓
-Vibe Profile  → [Screen Match Prompt] → OpenAI → Titles → TMDB Search → DB Cache
-```
-
----
-
-## Safety
-
-All AI outputs pass through safety rules before being displayed. See [[AI Safety Rules]] for details.
-
----
-
-## Related Docs
-
-- [[Vibe Prompt]] — System and user prompts for vibe generation
-- [[Song Prompt]] — Prompts for song recommendation
-- [[Screen Match Prompt]] — Prompts for movie/series matching
-- [[AI Safety Rules]] — Content safety guardrails
-- [[External APIs]] — Spotify and TMDB integration details
-- [[API Routes]] — Endpoints that trigger AI generation
-
----
-
-*Last updated: 2026-06-26*
+- [[External APIs]]
+- [[Database Schema]]
+- [[Book Page]]
+- [[Vibe Prompt]]
+- [[AI Safety Rules]]
